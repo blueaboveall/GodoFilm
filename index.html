@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="light only">
 <meta name="supported-color-schemes" content="light">
   <title>고도필름</title>
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="assets/branding/icon.png">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/branding/icon.png">
@@ -189,7 +189,7 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
         <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/> 
       </svg>
-      <span>고도필름 다운로드</span>
+      <span>고도필름 완성하기</span>
     </button>
   </div>
 </div>
@@ -214,6 +214,23 @@
     <button class="help-lightbox-arrow" id="help-lightbox-next" aria-label="다음">›</button>
   </div>
 
+  <dialog id="render-blur-overlay" aria-labelledby="film-status">
+    <div class="film-stack">
+      <div id="film-status" aria-live="polite"></div>
+      <div class="film-frame"></div>
+      <div class="film-actions" hidden>
+        <a id="film-save">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+          저장하기
+        </a>
+        <button type="button" id="film-share">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V2M7.75 6.25 12 2l4.25 4.25M7.5 9H6a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2h-1.5"/></svg>
+          공유하기
+        </button>
+      </div>
+    </div>
+    <button type="button" id="film-close" aria-label="닫기" hidden>×</button>
+  </dialog>
   <script src="script.js"></script>
 </body>
 </html>

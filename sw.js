@@ -1,8 +1,8 @@
-const CACHE_NAME = 'godofilm-v11';
+const CACHE_NAME = 'godofilm-v12';
 const APP_SHELL = [
   './',
   './index.html',
-  './style.css?v=7',
+  './style.css?v=8',
   './script.js',
   './manifest.json',
   './assets/branding/icon.png',

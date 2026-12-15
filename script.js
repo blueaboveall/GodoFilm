@@ -1300,6 +1300,74 @@ function updateSliderPosition() {
   });
 }
 
+function showFinishedFilm(dialog, status, file) {
+  const frame = dialog.querySelector('.film-frame');
+  const actions = dialog.querySelector('.film-actions');
+  const save = dialog.querySelector('#film-save');
+  const share = dialog.querySelector('#film-share');
+  const close = dialog.querySelector('#film-close');
+  const url = URL.createObjectURL(file);
+  const preview = document.createElement('video');
+  preview.muted = true;
+  preview.playsInline = true;
+  preview.loop = true;
+  preview.src = url;
+  preview.setAttribute('aria-label', '완성된 고도필름');
+  // Retain the previous image while the decoder seeks back to the start.
+  const surface = document.createElement('canvas');
+  surface.width = 630;
+  surface.height = 1281;
+  const context = surface.getContext('2d');
+  context.drawImage(frame.querySelector('canvas'), 0, 0, surface.width, surface.height);
+  frame.replaceChildren(preview, surface);
+  let callback;
+  function paint() {
+    if (!surface.isConnected) return;
+    if (!preview.seeking && preview.readyState >= 2) {
+      context.drawImage(preview, 0, 0, surface.width, surface.height);
+    }
+    callback = preview.requestVideoFrameCallback(paint);
+  }
+  if (preview.requestVideoFrameCallback) paint();
+  else surface.remove();
+  status.textContent = '오늘의 고도필름이 완성됐어요!';
+  actions.hidden = close.hidden = false;
+  preview.play().catch(() => {
+    surface.remove();
+    preview.controls = true;
+  });
+
+  save.href = url;
+  save.download = file.name;
+  share.onclick = async () => {
+    const data = { files: [file] };
+    try {
+      if (!navigator.share || !navigator.canShare?.(data)) {
+        alert('이 브라우저에서는 영상 공유를 지원하지 않아요. 영상을 저장한 후 공유해 주세요.');
+        return;
+      }
+      await navigator.share(data);
+    } catch (error) {
+      if (error.name !== 'AbortError') alert('공유할 수 없어요. 영상을 저장한 후 공유해 주세요.');
+    }
+  };
+  close.onclick = () => dialog.close();
+  dialog.oncancel = null;
+  dialog.onclose = () => {
+    if (callback !== undefined) preview.cancelVideoFrameCallback(callback);
+    preview.pause();
+    preview.removeAttribute('src');
+    preview.load();
+    frame.replaceChildren();
+    URL.revokeObjectURL(url);
+    save.removeAttribute('href');
+    share.onclick = close.onclick = dialog.onclose = null;
+    actions.hidden = close.hidden = true;
+    totalDownloadBtn.focus();
+  };
+
+}
+
 async function generateTotalLogVideo() {
   if (!totalDownloadBtn) return;
   const transaction = db.transaction(["videos"], "readonly");
@@ -1319,28 +1387,18 @@ async function generateTotalLogVideo() {
     totalDownloadBtn.innerText = "🎞️ 고도필름 제작 시작...";
     totalDownloadBtn.disabled = true;
 
-    const renderOverlay = document.createElement('div');
-    renderOverlay.id = 'render-blur-overlay';
-    renderOverlay.style.cssText = `
-      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-      background: rgba(7, 7, 9, 0.85); backdrop-filter: blur(15px); -webkit-backdrop-filter: blur(15px);
-      z-index: 99999; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      color: white; font-family: -apple-system, sans-serif;
-    `;
-
-    const renderStatus = document.createElement('div');
-    renderStatus.innerText = "🎞️ 고도필름 제작 중... (0%)";
-    renderStatus.style.cssText = "font-size: 18px; font-weight: 600; margin-bottom: 20px; letter-spacing: -0.5px;";
-    renderOverlay.appendChild(renderStatus);
+    const renderOverlay = document.getElementById('render-blur-overlay');
+    const renderStatus = document.getElementById('film-status');
+    renderStatus.textContent = '🎞️ 고도필름 제작 중... (0%)';
+    renderOverlay.oncancel = event => event.preventDefault();
 
     try {
       const canvas = document.createElement('canvas');
       canvas.width = 1290;
       canvas.height = 2622;
       const ctx = canvas.getContext('2d');
-      canvas.style.cssText = "width: 210px; height: 427px; border-radius: 16px; box-shadow: 0 20px 40px rgba(0,0,0,0.6); background: #1c1c1e;";
-      renderOverlay.appendChild(canvas);
-      document.body.appendChild(renderOverlay);
+      renderOverlay.querySelector('.film-frame').replaceChildren(canvas);
+      renderOverlay.showModal();
 
       const canvasStream = canvas.captureStream(30);
       const mimeType = getSupportedMimeType();
@@ -1353,23 +1411,21 @@ async function generateTotalLogVideo() {
       };
 
       canvasRecorder.onstop = () => {
-        const resultBlob = new Blob(chunks, { type: canvasRecorder.mimeType || 'video/mp4' });
-        const downloadUrl = URL.createObjectURL(resultBlob);
+        canvasStream.getTracks().forEach(track => track.stop());
+        const type = (canvasRecorder.mimeType || chunks[0]?.type || 'video/mp4').split(';')[0];
+        const extension = type === 'video/webm' ? 'webm' : 'mp4';
         const now = new Date();
-        const fileName = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일의 고도필름.mp4`;
-        const a = document.createElement('a');
-        a.href = downloadUrl;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(downloadUrl);
-        renderOverlay.remove();
+        const name = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일의 고도필름.${extension}`;
+        if (chunks.length) {
+          showFinishedFilm(renderOverlay, renderStatus, new File(chunks, name, { type }));
+        } else {
+          renderOverlay.close();
+          alert('영상 제작에 실패했어요. 다시 시도해 주세요.');
+        }
         totalDownloadBtn.innerHTML = originalBtnText;
         totalDownloadBtn.disabled = false;
       };
 
-      canvasRecorder.start();
 
       const bgImg = new Image();
       const logBgUrl = findAvailableDesignUrl(currentProject?.mountain, currentProject?.design);
@@ -1548,6 +1604,8 @@ async function generateTotalLogVideo() {
           const drawX = boxCenterX - metrics.actualBoundingBoxLeft - (visualWidth / 2);
           ctx.fillText(cleanText, drawX, videoY + (containerHeight / 2));
 
+          // Start after the first composite is painted, never on the empty canvas.
+          if (canvasRecorder.state === 'inactive') canvasRecorder.start();
           const currentProgress = activeVideo.duration ? (activeVideo.currentTime / activeVideo.duration) : 0;
           const percent = Math.min(99, Math.round(((i + currentProgress) / items.length) * 100));
 
@@ -1574,16 +1632,15 @@ async function generateTotalLogVideo() {
 
       videoA.remove();
       videoB.remove();
-      renderStatus.innerText = "💽 파일 저장 중...";
-      totalDownloadBtn.innerText = "💽 파일 저장 중...";
+      renderStatus.innerText = "🎞️ 고도필름 제작 중... (100%)";
+      totalDownloadBtn.innerText = "🎞️ 고도필름 제작 중... (100%)";
       await new Promise(resolve => setTimeout(resolve, 500));
       canvasRecorder.stop();
     } catch (err) {
       console.error("전체 영상 생성 에러:", err);
       alert("필름 현상에 실패했습니다.");
-      if (document.getElementById('render-blur-overlay')) {
-        document.getElementById('render-blur-overlay').remove();
-      }
+      renderOverlay.close();
+      renderOverlay.querySelectorAll('video, canvas').forEach(node => node.remove());
       totalDownloadBtn.innerHTML = originalBtnText;
       totalDownloadBtn.disabled = false;
     }
