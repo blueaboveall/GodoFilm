@@ -1,4 +1,4 @@
-const CACHE_NAME = 'godofilm-v10';
+const CACHE_NAME = 'godofilm-v11';
 const APP_SHELL = [
   './',
   './index.html',
@@ -45,14 +45,34 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET' || !url.href.startsWith(self.registration.scope) ||
       event.request.headers.has('Range')) return;
 
-  const cachePromise = caches.open(CACHE_NAME);
-  const cachedResponse = cachePromise.then((cache) => cache.match(event.request)).catch(() => undefined);
-  const networkResponse = fetch(event.request);
-  event.waitUntil(networkResponse.then(async (response) => {
-    if (!response.ok || response.status === 206) return;
-    const responseCopy = response.clone();
-    const cache = await cachePromise;
-    await cache.put(event.request, responseCopy);
+  const request = event.request;
+  const cache = caches.open(CACHE_NAME);
+  const cached = cache.then(store => store.match(request)).catch(() => undefined);
+  const isImage = request.destination === 'image';
+  const network = fetch(request, { cache: isImage ? 'default' : 'no-cache' });
+
+  // Refresh even when a slow connection makes us fall back to the saved copy.
+  event.waitUntil(network.then(response => {
+    if (response.status !== 200 || response.redirected) return;
+    const copy = response.clone();
+    return cache.then(store => store.put(request, copy));
   }).catch(() => {}));
-  event.respondWith(cachedResponse.then((cached) => cached || networkResponse));
+
+  if (isImage) {
+    event.respondWith(cached.then(hit => hit || network));
+    return;
+  }
+
+  // Revalidate app code on each visit without interrupting an active recording.
+  const fresh = network.then(async response => {
+    if (response.status >= 500) return (await cached) || response;
+    return response;
+  }).catch(async error => {
+    const hit = await cached;
+    if (hit) return hit;
+    throw error;
+  });
+  const fallback = new Promise(resolve => setTimeout(resolve, 3000))
+    .then(async () => (await cached) || fresh);
+  event.respondWith(Promise.race([fresh, fallback]));
 });
