@@ -4,7 +4,7 @@
 
 산행 중 원하는 지점에서 3초짜리 영상을 찍고, 촬영 시각과 해발고도, 산별 일러스트를 담은 하나의 세로 영상으로 다운로드하는 웹사이트입니다.
 
-**[고도필름 사이트](https://blueaboveall.github.io/GodoFilm/)**
+**[고도필름 사이트](https://godofilm.vercel.app/)**
 
 ![고도필름 소개 이미지](assets/branding/og-image-2.png)
 
@@ -37,7 +37,7 @@
 
 ## 기술 스택 및 구현 방식
 
-HTML · CSS · JavaScript · Geolocation API · Open-Meteo Elevation API · MediaRecorder · Canvas · IndexedDB · localStorage · PWA · GitHub Pages
+HTML · CSS · JavaScript · Geolocation API · Open-Meteo Elevation API · MediaRecorder · Canvas · IndexedDB · localStorage · PWA · Vercel
 
 | 기능 | 구현 방식 |
 | --- | --- |
@@ -70,7 +70,7 @@ HTML · CSS · JavaScript · Geolocation API · Open-Meteo Elevation API · Medi
 
 ## 로컬 실행
 
-HTML·CSS·JavaScript로 구성된 정적 웹앱으로 GitHub Pages에 배포합니다. 별도 빌드 없이 로컬 서버에서 실행할 수 있습니다.
+HTML·CSS·JavaScript로 구성된 정적 웹앱으로 Vercel에 배포합니다. 별도 빌드 없이 로컬 서버에서 실행할 수 있습니다.
 
 ```bash
 git clone https://github.com/blueaboveall/GodoFilm.git
